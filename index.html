@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Catastro Fauna Costera — UTM, Escala & Especies</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+    header {
+      background: rgba(15, 23, 42, 0.92);
+      padding: 8px 12px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      z-index: 10;
+    }
+    .gps-info { line-height: 1.35; font-family: monospace; }
+    .badge { padding: 3px 8px; border-radius: 99px; font-weight: 700; font-size: 11px; background: #334155; }
+    .badge.ok { background: #14532d; color: #86efac; }
+    .badge.warn { background: #78350f; color: #fde68a; }
+
+    main {
+      position: relative;
+      flex: 1;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    video, canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none; }
+    #measureCanvas { display: none; cursor: crosshair; }
+
+    #stepBanner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      display: none;
+      z-index: 5;
+      max-width: 94%;
+    }
+
+    /* Caja de sugerencias por tamaño */
+    #suggestionsBox {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 8px;
+      display: none;
+      z-index: 6;
+      max-height: 36%;
+      overflow-y: auto;
+    }
+    .sug-title { font-size: 11px; color: #94a3b8; margin-bottom: 6px; font-weight: 600; }
+    .sug-list { display: flex; flex-direction: column; gap: 5px; }
+    .sug-btn {
+      text-align: left;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .sug-btn.active { border-color: var(--ok); background: #14532d; }
+    .sug-btn small { display: block; color: #cbd5e1; font-weight: 400; font-size: 11px; margin-top: 2px; }
+
+    footer {
+      background: var(--panel);
+      padding: 10px 12px;
+      border-top: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    button, select, input {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    select, input { background: #0f172a; color: var(--text); border: 1px solid #475569; }
+    select.grow, input.grow { flex: 1; min-width: 140px; }
+    button { background: #334155; color: var(--text); cursor: pointer; }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #0f172a; flex: 1; }
+    .btn-ok { background: var(--ok); color: #052e16; flex: 1; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 7px 10px; font-size: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="gps-info" id="gpsText">Buscando señal GPS...</div>
+    <div class="badge warn" id="gpsAcc">GPS --</div>
+  </header>
+
+  <main>
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="measureCanvas"></canvas>
+    <div id="stepBanner"></div>
+    <div id="suggestionsBox">
+      <div class="sug-title" id="sugTitle">Sugerencias según tamaño medido (toca para elegir):</div>
+      <div class="sug-list" id="sugList"></div>
+    </div>
+  </main>
+
+  <footer>
+    <!-- Selección de especie siempre accesible -->
+    <div class="row">
+      <select id="speciesSelect" class="grow">
+        <optgroup label="Aves buceadoras / marinas frecuentes">
+          <option value="Yunco (Pelecanoides garnotii)">Yunco (P. garnotii)</option>
+          <option value="Pingüino de Humboldt (Spheniscus humboldti)">Pingüino de Humboldt</option>
+          <option value="Piquero común (Sula variegata)">Piquero común</option>
+          <option value="Cormorán guanay (Leucocarbo bougainvilliorum)">Cormorán guanay</option>
+          <option value="Cormorán yeco (Nannopterum brasilianum)">Cormorán yeco</option>
+          <option value="Cormorán lile (Poikilocarbo gaimardi)">Cormorán lile</option>
+          <option value="Pelícano peruano (Pelecanus thagus)">Pelícano peruano</option>
+        </optgroup>
+        <optgroup label="Gaviotas, gaviotines y pelágicas">
+          <option value="Gaviota dominicana (Larus dominicanus)">Gaviota dominicana</option>
+          <option value="Gaviota garuma (Leucophaeus modestus)">Gaviota garuma</option>
+          <option value="Gaviota de Franklin (Leucophaeus pipixcan)">Gaviota de Franklin</option>
+          <option value="Gaviotín monja (Larosterna inca)">Gaviotín monja</option>
+          <option value="Fardela negra (Ardenna grisea)">Fardela negra</option>
+          <option value="Golondrina de mar (Hydrobates sp.)">Golondrina de mar</option>
+          <option value="Pilpilén negro (Haematopus ater)">Pilpilén negro</option>
+        </optgroup>
+        <optgroup label="Mamíferos marinos">
+          <option value="Lobo marino común (Otaria flavescens)">Lobo marino común</option>
+          <option value="Chungungo (Lontra felina)">Chungungo</option>
+        </optgroup>
+        <optgroup label="Otros">
+          <option value="No identificada">No identificada</option>
+          <option value="OTRA">Otra especie (escribir)...</option>
+        </optgroup>
+      </select>
+
+      <select id="stateSelect">
+        <option value="Fresco">Fresco</option>
+        <option value="Descompuesto">Descompuesto</option>
+        <option value="Restos">Restos</option>
+      </select>
+    </div>
+
+    <div class="row hidden" id="customSpeciesRow">
+      <input type="text" id="customSpeciesInput" class="grow" placeholder="Escribe la especie o detalle..." />
+    </div>
+
+    <!-- Controles modo cámara -->
+    <div id="cameraControls" class="row">
+      <button class="btn-sm" id="btnCsv">CSV (<span id="countSpan">0</span>)</button>
+      <button class="btn-primary" id="btnCapture">📸 Capturar y Medir</button>
+    </div>
+
+    <!-- Controles modo medición -->
+    <div id="measureControls" class="hidden">
+      <div class="row" style="margin-bottom:8px;">
+        <label style="font-size:12px;">Regla:</label>
+        <select id="refCm">
+          <option value="30" selected>30 cm (completa)</option>
+          <option value="10">10 cm (2 cuadros)</option>
+          <option value="5">5 cm (1 cuadro)</option>
+        </select>
+        <button class="btn-sm" id="btnResetPts">↺ Reiniciar</button>
+      </div>
+      <div class="row">
+        <button class="btn-danger" id="btnCancel">Cancelar</button>
+        <button class="btn-ok" id="btnSave">💾 Guardar Foto y Registro</button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // --- BASE DE ESPECIES PARA SUGERENCIA OFFLINE POR TAMAÑO (cm) ---
+    const SPECIES_DB = [
+      { name: "Golondrina de mar (Hydrobates sp.)", min: 15, max: 23, cue: "Muy pequeña, oscura, patas finas, rabadilla blanca en algunas." },
+      { name: "Yunco (Pelecanoides garnotii)", min: 19, max: 26, cue: "Compacto, vientre blanco, dorso/cabeza negros, pico corto y grueso." },
+      { name: "Gaviota de Franklin (Leucophaeus pipixcan)", min: 32, max: 39, cue: "Gaviota chica, manto gris oscuro, capucha negra o restos en nuca." },
+      { name: "Gaviotín monja (Larosterna inca)", min: 38, max: 43, cue: "Gris pizarra, pico y patas rojos, bigotes blancos curvos." },
+      { name: "Pilpilén negro (Haematopus ater)", min: 40, max: 46, cue: "Todo negro/café oscuro, pico largo rojo-naranja." },
+      { name: "Fardela negra (Ardenna grisea)", min: 40, max: 48, cue: "Café negruzco uniforme, alas largas y angostas, pico tubular." },
+      { name: "Gaviota garuma (Leucophaeus modestus)", min: 42, max: 48, cue: "Gris humo uniforme, cabeza más clara, pico y patas negros." },
+      { name: "Gaviota dominicana (Larus dominicanus)", min: 52, max: 62, cue: "Grande, manto negro, cabeza y vientre blancos, pico amarillo." },
+      { name: "Pingüino de Humboldt (Spheniscus humboldti)", min: 58, max: 72, cue: "Aletas rígidas, banda negra en pecho, base del pico rosada." },
+      { name: "Cormorán yeco (Nannopterum brasilianum)", min: 62, max: 76, cue: "Negro completo, pico ganchudo, borde amarillo en la garganta." },
+      { name: "Cormorán lile (Poikilocarbo gaimardi)", min: 68, max: 78, cue: "Gris con mancha blanca en cuello, patas rojas." },
+      { name: "Piquero común (Sula variegata)", min: 70, max: 78, cue: "Cabeza/cuello blancos, dorso café moteado, pico cónico gris." },
+      { name: "Cormorán guanay (Leucocarbo bougainvilliorum)", min: 72, max: 82, cue: "Dorso negro verdoso, pecho blanco, anillo ocular rojo." },
+      { name: "Chungungo (Lontra felina)", min: 80, max: 115, cue: "Nutria marina café oscura, cola gruesa y patas palmeadas." },
+      { name: "Pelícano peruano (Pelecanus thagus)", min: 130, max: 155, cue: "Muy grande, pico largo con bolsa gular." },
+      { name: "Lobo marino común (Otaria flavescens)", min: 100, max: 260, cue: "Mamífero marino con orejas externas y aletas." }
+    ];
+
+    // --- CONVERSIÓN EXACTA WGS84 -> UTM (100% OFFLINE) ---
+    function latLonToUTM(lat, lon) {
+      const a = 6378137.0, f = 1 / 298.257223563, k0 = 0.9996;
+      const e2 = 2 * f - f * f, ep2 = e2 / (1 - e2);
+      const zone = Math.floor((lon + 180) / 6) + 1;
+      const lon0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+      const latRad = lat * Math.PI / 180, lonRad = lon * Math.PI / 180;
+      const N = a / Math.sqrt(1 - e2 * Math.sin(latRad) ** 2);
+      const T = Math.tan(latRad) ** 2, C = ep2 * Math.cos(latRad) ** 2;
+      const A = Math.cos(latRad) * (lonRad - lon0);
+      const M = a * (
+        (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * latRad -
+        (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * latRad) +
+        (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * latRad) -
+        (35 * e2 ** 3 / 3072) * Math.sin(6 * latRad)
+      );
+      const easting = k0 * N * (
+        A + (1 - T + C) * A ** 3 / 6 +
+        (5 - 18 * T + T ** 2 + 72 * C - 58 * ep2) * A ** 5 / 120
+      ) + 500000.0;
+      let northing = k0 * (
+        M + N * Math.tan(latRad) * (
+          A ** 2 / 2 + (5 - T + 9 * C + 4 * C ** 2) * A ** 4 / 24 +
+          (61 - 58 * T + T ** 2 + 600 * C - 330 * ep2) * A ** 6 / 720
+        )
+      );
+      const hemi = lat < 0 ? 'S' : 'N';
+      if (lat < 0) northing += 10000000.0;
+      return { zone: `${zone}${hemi}`, easting: Math.round(easting), northing: Math.round(northing) };
+    }
+
+    // --- ESTADO GLOBAL ---
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('measureCanvas');
+    const ctx = canvas.getContext('2d');
+    const stepBanner = document.getElementById('stepBanner');
+    const suggestionsBox = document.getElementById('suggestionsBox');
+    const sugList = document.getElementById('sugList');
+    const speciesSelect = document.getElementById('speciesSelect');
+    const customRow = document.getElementById('customSpeciesRow');
+    const customInput = document.getElementById('customSpeciesInput');
+    const gpsText = document.getElementById('gpsText');
+    const gpsAcc = document.getElementById('gpsAcc');
+
+    let currentGeo = { lat: null, lon: null, alt: null, acc: null, utm: null };
+    let records = JSON.parse(localStorage.getItem('catastro_aves_v1') || '[]');
+    let baseImage = null, pts = [], measuredCm = null;
+
+    document.getElementById('countSpan').textContent = records.length;
+
+    speciesSelect.addEventListener('change', () => {
+      customRow.classList.toggle('hidden', speciesSelect.value !== 'OTRA');
+      if (speciesSelect.value === 'OTRA') customInput.focus();
+    });
+
+    function getSelectedSpecies() {
+      if (speciesSelect.value === 'OTRA') return customInput.value.trim() || 'Otra (sin detallar)';
+      return speciesSelect.value;
+    }
+
+    // --- SUGERENCIAS SEGÚN TAMAÑO ---
+    function showSuggestions(cm) {
+      // Margen de tolerancia +-4 cm por postura del cadáver
+      const matches = SPECIES_DB.filter(s => cm >= (s.min - 4) && cm <= (s.max + 4));
+      sugList.innerHTML = '';
+      if (!matches.length) {
+        suggestionsBox.style.display = 'none';
+        return;
+      }
+      document.getElementById('sugTitle').textContent = `Sugerencias para ~${cm.toFixed(1)} cm (toca para seleccionar):`;
+      matches.forEach(sp => {
+        const btn = document.createElement('button');
+        btn.className = 'sug-btn' + (speciesSelect.value === sp.name ? ' active' : '');
+        btn.innerHTML = `<strong>${sp.name}</strong> (${sp.min}–${sp.max} cm)<small>${sp.cue}</small>`;
+        btn.onclick = () => {
+          speciesSelect.value = sp.name;
+          customRow.classList.add('hidden');
+          document.querySelectorAll('.sug-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        };
+        sugList.appendChild(btn);
+      });
+      suggestionsBox.style.display = 'block';
+    }
+
+    // --- CÁMARA Y GPS ---
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        video.srcObject = stream;
+      } catch (err) {
+        alert('Error al abrir cámara (requiere HTTPS y permisos).\n' + err.message);
+      }
+    }
+
+    function initGPS() {
+      if (!navigator.geolocation) { gpsText.textContent = 'GPS no soportado'; return; }
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, altitude, accuracy } = pos.coords;
+          const utm = latLonToUTM(latitude, longitude);
+          currentGeo = { lat: latitude, lon: longitude, alt: altitude, acc: Math.round(accuracy), utm };
+          gpsText.innerHTML = `UTM ${utm.zone} | E: ${utm.easting} N: ${utm.northing}`;
+          gpsAcc.textContent = `±${currentGeo.acc}m`;
+          gpsAcc.className = 'badge ' + (currentGeo.acc <= 10 ? 'ok' : 'warn');
+        },
+        (err) => { gpsText.textContent = 'Error GPS: ' + err.message; },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    }
+
+    // --- CAPTURA Y MEDICIÓN ---
+    document.getElementById('btnCapture').addEventListener('click', () => {
+      if (!video.videoWidth) return;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      baseImage = new Image();
+      baseImage.src = canvas.toDataURL('image/jpeg', 0.95);
+      pts = [];
+      measuredCm = null;
+      suggestionsBox.style.display = 'none';
+      video.style.display = 'none';
+      canvas.style.display = 'block';
+      document.getElementById('cameraControls').classList.add('hidden');
+      document.getElementById('measureControls').classList.remove('hidden');
+      updateBanner();
+    });
+
+    function updateBanner() {
+      stepBanner.style.display = 'block';
+      const refVal = document.getElementById('refCm').value;
+      if (pts.length === 0) stepBanner.textContent = `1/4: Toca un extremo de la regla (${refVal} cm)`;
+      else if (pts.length === 1) stepBanner.textContent = `2/4: Toca el otro extremo de la regla (${refVal} cm)`;
+      else if (pts.length === 2) stepBanner.textContent = `3/4: Toca la cabeza/pico del ejemplar`;
+      else if (pts.length === 3) stepBanner.textContent = `4/4: Toca la cola del ejemplar`;
+      else stepBanner.textContent = `✅ Largo: ${measuredCm.toFixed(1)} cm — Confirma especie y guarda`;
+    }
+
+    function getCanvasCoords(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
+      const offsetX = (rect.width - canvas.width * scale) / 2;
+      const offsetY = (rect.height - canvas.height * scale) / 2;
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return { x: (clientX - rect.left - offsetX) / scale, y: (clientY - rect.top - offsetY) / scale };
+    }
+
+    function dist(a, b) { return Math.hypot(b.x - a.x, b.y - a.y); }
+
+    function redraw() {
+      ctx.drawImage(baseImage, 0, 0, canvas.width, canvas.height);
+      const r = Math.max(8, canvas.width * 0.008);
+      const lw = Math.max(4, canvas.width * 0.004);
+
+      if (pts.length >= 2) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.stroke();
+      }
+      if (pts.length === 4) {
+        const refCm = parseFloat(document.getElementById('refCm').value);
+        measuredCm = (dist(pts[2], pts[3]) / dist(pts[0], pts[1])) * refCm;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.stroke();
+
+        const midX = (pts[2].x + pts[3].x) / 2, midY = (pts[2].y + pts[3].y) / 2;
+        const fontSize = Math.max(24, Math.round(canvas.width * 0.032));
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        const label = `${measuredCm.toFixed(1)} cm`;
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(midX - tw / 2 - 10, midY - fontSize - 6, tw + 20, fontSize + 14);
+        ctx.fillStyle = '#facc15';
+        ctx.fillText(label, midX - tw / 2, midY - 4);
+
+        showSuggestions(measuredCm);
+      }
+
+      pts.forEach((p, i) => {
+        ctx.fillStyle = i < 2 ? '#38bdf8' : '#facc15';
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (pts.length >= 4) return;
+      const p = getCanvasCoords(e);
+      if (p.x < 0 || p.y < 0 || p.x > canvas.width || p.y > canvas.height) return;
+      pts.push(p);
+      redraw();
+      updateBanner();
+    });
+
+    document.getElementById('btnResetPts').addEventListener('click', () => {
+      pts = []; measuredCm = null; suggestionsBox.style.display = 'none'; redraw(); updateBanner();
+    });
+
+    document.getElementById('refCm').addEventListener('change', () => {
+      if (pts.length === 4) redraw();
+      updateBanner();
+    });
+
+    function exitMeasureMode() {
+      canvas.style.display = 'none';
+      stepBanner.style.display = 'none';
+      suggestionsBox.style.display = 'none';
+      video.style.display = 'block';
+      document.getElementById('measureControls').classList.add('hidden');
+      document.getElementById('cameraControls').classList.remove('hidden');
+    }
+
+    document.getElementById('btnCancel').addEventListener('click', exitMeasureMode);
+
+    // --- GUARDADO Y MARCA DE AGUA ---
+    document.getElementById('btnSave').addEventListener('click', () => {
+      const now = new Date();
+      const fecha = now.toLocaleDateString('es-CL');
+      const hora = now.toLocaleTimeString('es-CL', { hour12: false });
+      const code = `AVE-${String(records.length + 1).padStart(3, '0')}`;
+      const species = getSelectedSpecies();
+      const state = document.getElementById('stateSelect').value;
+
+      const utmStr = currentGeo.utm
+        ? `UTM ${currentGeo.utm.zone}  E: ${currentGeo.utm.easting}  N: ${currentGeo.utm.northing} (±${currentGeo.acc}m)`
+        : 'UTM: Sin señal GPS';
+      const sizeStr = measuredCm ? `Largo estimado: ${measuredCm.toFixed(1)} cm` : 'Largo: No medido';
+
+      const pad = Math.round(canvas.width * 0.018);
+      const fs = Math.max(18, Math.round(canvas.width * 0.022));
+      const lines = [
+        `${code} | ${species} (${state})`,
+        `${fecha} ${hora} | ${sizeStr}`,
+        utmStr
+      ];
+
+      ctx.font = `bold ${fs}px monospace`;
+      const maxW = Math.max(...lines.map(l => ctx.measureText(l).width));
+      const boxW = maxW + pad * 2;
+      const boxH = lines.length * (fs * 1.35) + pad * 1.5;
+      const bx = canvas.width - boxW - pad, by = canvas.height - boxH - pad;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.fillStyle = '#f8fafc';
+      lines.forEach((line, idx) => ctx.fillText(line, bx + pad, by + pad + fs * (idx + 0.85) * 1.25));
+
+      const link = document.createElement('a');
+      link.download = `${code}_${now.toISOString().slice(0, 10)}.jpg`;
+      link.href = canvas.toDataURL('image/jpeg', 0.92);
+      link.click();
+
+      records.push({
+        codigo: code, fecha, hora, especie: species, estado: state,
+        largo_cm: measuredCm ? measuredCm.toFixed(1) : '',
+        utm_zona: currentGeo.utm ? currentGeo.utm.zone : '',
+        utm_este: currentGeo.utm ? currentGeo.utm.easting : '',
+        utm_norte: currentGeo.utm ? currentGeo.utm.northing : '',
+        precision_m: currentGeo.acc ?? ''
+      });
+      localStorage.setItem('catastro_aves_v1', JSON.stringify(records));
+      document.getElementById('countSpan').textContent = records.length;
+
+      exitMeasureMode();
+    });
+
+    // --- EXPORTAR CSV ---
+    document.getElementById('btnCsv').addEventListener('click', () => {
+      if (!records.length) return alert('Aún no hay registros guardados.');
+      const headers = Object.keys(records[0]);
+      const csv = [
+        headers.join(','),
+        ...records.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(','))
+      ].join('\n');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      link.download = `catastro_aves_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+    });
+
+    initCamera();
+    initGPS();
+  </script>
+</body>
+</html>
