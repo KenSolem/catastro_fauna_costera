@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Catastro Fauna Costera — UTM, Escala & Especies</title>
+  <title>Catastro Fauna Costera — Colaborativo</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -17,18 +17,71 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 
+    /* Modal inicial de advertencia y autor */
+    #introModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.94);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .modal-card {
+      background: var(--panel);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 18px;
+      max-width: 440px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-card h2 { font-size: 17px; color: var(--accent); }
+    .warn-box {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid var(--danger);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .tips-list {
+      font-size: 13px;
+      line-height: 1.45;
+      padding-left: 18px;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .author-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .author-box label { font-size: 12px; color: #94a3b8; font-weight: 600; }
+
     header {
-      background: rgba(15, 23, 42, 0.92);
-      padding: 8px 12px;
-      font-size: 12px;
+      background: rgba(15, 23, 42, 0.95);
+      padding: 7px 10px;
+      font-size: 11px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       border-bottom: 1px solid #334155;
       z-index: 10;
     }
-    .gps-info { line-height: 1.35; font-family: monospace; }
-    .badge { padding: 3px 8px; border-radius: 99px; font-weight: 700; font-size: 11px; background: #334155; }
+    .gps-info { line-height: 1.3; font-family: monospace; flex: 1; }
+    .badge { padding: 3px 7px; border-radius: 99px; font-weight: 700; font-size: 11px; background: #334155; white-space: nowrap; }
     .badge.ok { background: #14532d; color: #86efac; }
     .badge.warn { background: #78350f; color: #fde68a; }
 
@@ -62,13 +115,12 @@
       max-width: 94%;
     }
 
-    /* Caja de sugerencias por tamaño */
     #suggestionsBox {
       position: absolute;
       bottom: 8px;
       left: 8px;
       right: 8px;
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.93);
       border: 1px solid #475569;
       border-radius: 10px;
       padding: 8px;
@@ -94,13 +146,13 @@
 
     footer {
       background: var(--panel);
-      padding: 10px 12px;
+      padding: 9px 10px;
       border-top: 1px solid #334155;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
-    .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
     button, select, input {
       border: none;
       border-radius: 8px;
@@ -109,21 +161,49 @@
       font-weight: 600;
     }
     select, input { background: #0f172a; color: var(--text); border: 1px solid #475569; }
-    select.grow, input.grow { flex: 1; min-width: 140px; }
+    select.grow, input.grow { flex: 1; min-width: 130px; }
     button { background: #334155; color: var(--text); cursor: pointer; }
     button:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: #0f172a; flex: 1; }
     .btn-ok { background: var(--ok); color: #052e16; flex: 1; }
+    .btn-warn { background: var(--warn); color: #451a03; }
     .btn-danger { background: var(--danger); color: #fff; }
-    .btn-sm { padding: 7px 10px; font-size: 12px; }
+    .btn-sm { padding: 7px 9px; font-size: 12px; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
 
+  <!-- MODAL DE ADVERTENCIA, INSTRUCCIONES Y REGISTRO DE AUTOR -->
+  <div id="introModal">
+    <div class="modal-card">
+      <h2>⚠️ Catastro de Fauna Marina Varada</h2>
+
+      <div class="warn-box">
+        <strong>Precaución sanitaria:</strong> NO toques ni muevas los ejemplares (riesgo de influenza aviar). Mantén alejadas a personas y mascotas.
+      </div>
+
+      <ul class="tips-list">
+        <li><strong>Activa el GPS</strong> de tu teléfono y espera a que la precisión sea idealmente menor a 10 m antes de fotografiar.</li>
+        <li>Coloca la <strong>regla bicromática (30 cm)</strong> junto al ave sin tocarla.</li>
+        <li>Toma la foto <strong>desde arriba (cenital)</strong>, abarcando el cuerpo completo y la regla.</li>
+        <li>Puedes usar la app <strong>sin señal</strong>; al volver a tener internet presiona <strong>☁️ Subir</strong>.</li>
+      </ul>
+
+      <div class="author-box" id="authorBox">
+        <label>Datos del observador (se guardan una sola vez en este equipo):</label>
+        <input type="text" id="authorNameInput" placeholder="Tu nombre y apellido" />
+        <input type="tel" id="authorPhoneInput" placeholder="Teléfono de contacto (ej. +56912345678)" />
+      </div>
+
+      <button class="btn-primary" id="btnStartApp">Entendido, iniciar cámara</button>
+    </div>
+  </div>
+
   <header>
     <div class="gps-info" id="gpsText">Buscando señal GPS...</div>
     <div class="badge warn" id="gpsAcc">GPS --</div>
+    <button class="btn-sm" id="btnEditAuthor" title="Editar datos de autor">👤</button>
   </header>
 
   <main>
@@ -137,7 +217,6 @@
   </main>
 
   <footer>
-    <!-- Selección de especie siempre accesible -->
     <div class="row">
       <select id="speciesSelect" class="grow">
         <optgroup label="Aves buceadoras / marinas frecuentes">
@@ -181,13 +260,14 @@
 
     <!-- Controles modo cámara -->
     <div id="cameraControls" class="row">
+      <button class="btn-sm btn-warn" id="btnSync">☁️ Subir (<span id="pendingSpan">0</span>)</button>
       <button class="btn-sm" id="btnCsv">CSV (<span id="countSpan">0</span>)</button>
-      <button class="btn-primary" id="btnCapture">📸 Capturar y Medir</button>
+      <button class="btn-primary" id="btnCapture">📸 Capturar</button>
     </div>
 
     <!-- Controles modo medición -->
     <div id="measureControls" class="hidden">
-      <div class="row" style="margin-bottom:8px;">
+      <div class="row" style="margin-bottom:6px;">
         <label style="font-size:12px;">Regla:</label>
         <select id="refCm">
           <option value="30" selected>30 cm (completa)</option>
@@ -204,27 +284,30 @@
   </footer>
 
   <script>
-    // --- BASE DE ESPECIES PARA SUGERENCIA OFFLINE POR TAMAÑO (cm) ---
+    // =========================================================================
+    // PEGA AQUÍ LA URL DE TU GOOGLE APPS SCRIPT (termina en /exec)
+    // =========================================================================
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxJ2znBZEiv0pKMhTG-r9LGepqGQ8Zn66xKMFzPm1KQa3Ota6Qy-oLvWN804TGGVFr7/exec";
+
     const SPECIES_DB = [
-      { name: "Golondrina de mar (Hydrobates sp.)", min: 15, max: 23, cue: "Muy pequeña, oscura, patas finas, rabadilla blanca en algunas." },
-      { name: "Yunco (Pelecanoides garnotii)", min: 19, max: 26, cue: "Compacto, vientre blanco, dorso/cabeza negros, pico corto y grueso." },
-      { name: "Gaviota de Franklin (Leucophaeus pipixcan)", min: 32, max: 39, cue: "Gaviota chica, manto gris oscuro, capucha negra o restos en nuca." },
-      { name: "Gaviotín monja (Larosterna inca)", min: 38, max: 43, cue: "Gris pizarra, pico y patas rojos, bigotes blancos curvos." },
-      { name: "Pilpilén negro (Haematopus ater)", min: 40, max: 46, cue: "Todo negro/café oscuro, pico largo rojo-naranja." },
-      { name: "Fardela negra (Ardenna grisea)", min: 40, max: 48, cue: "Café negruzco uniforme, alas largas y angostas, pico tubular." },
-      { name: "Gaviota garuma (Leucophaeus modestus)", min: 42, max: 48, cue: "Gris humo uniforme, cabeza más clara, pico y patas negros." },
-      { name: "Gaviota dominicana (Larus dominicanus)", min: 52, max: 62, cue: "Grande, manto negro, cabeza y vientre blancos, pico amarillo." },
-      { name: "Pingüino de Humboldt (Spheniscus humboldti)", min: 58, max: 72, cue: "Aletas rígidas, banda negra en pecho, base del pico rosada." },
-      { name: "Cormorán yeco (Nannopterum brasilianum)", min: 62, max: 76, cue: "Negro completo, pico ganchudo, borde amarillo en la garganta." },
+      { name: "Golondrina de mar (Hydrobates sp.)", min: 15, max: 23, cue: "Muy pequeña, oscura, patas finas." },
+      { name: "Yunco (Pelecanoides garnotii)", min: 19, max: 26, cue: "Compacto, vientre blanco, dorso/cabeza negros, pico corto." },
+      { name: "Gaviota de Franklin (Leucophaeus pipixcan)", min: 32, max: 39, cue: "Gaviota chica, manto gris oscuro." },
+      { name: "Gaviotín monja (Larosterna inca)", min: 38, max: 43, cue: "Gris pizarra, pico y patas rojos, bigotes blancos." },
+      { name: "Pilpilén negro (Haematopus ater)", min: 40, max: 46, cue: "Negro/café oscuro, pico largo rojo-naranja." },
+      { name: "Fardela negra (Ardenna grisea)", min: 40, max: 48, cue: "Café negruzco uniforme, alas largas y angostas." },
+      { name: "Gaviota garuma (Leucophaeus modestus)", min: 42, max: 48, cue: "Gris humo uniforme, pico y patas negros." },
+      { name: "Gaviota dominicana (Larus dominicanus)", min: 52, max: 62, cue: "Grande, manto negro, vientre blanco, pico amarillo." },
+      { name: "Pingüino de Humboldt (Spheniscus humboldti)", min: 58, max: 72, cue: "Aletas rígidas, banda negra en pecho." },
+      { name: "Cormorán yeco (Nannopterum brasilianum)", min: 62, max: 76, cue: "Negro completo, pico ganchudo." },
       { name: "Cormorán lile (Poikilocarbo gaimardi)", min: 68, max: 78, cue: "Gris con mancha blanca en cuello, patas rojas." },
-      { name: "Piquero común (Sula variegata)", min: 70, max: 78, cue: "Cabeza/cuello blancos, dorso café moteado, pico cónico gris." },
-      { name: "Cormorán guanay (Leucocarbo bougainvilliorum)", min: 72, max: 82, cue: "Dorso negro verdoso, pecho blanco, anillo ocular rojo." },
-      { name: "Chungungo (Lontra felina)", min: 80, max: 115, cue: "Nutria marina café oscura, cola gruesa y patas palmeadas." },
+      { name: "Piquero común (Sula variegata)", min: 70, max: 78, cue: "Cabeza/cuello blancos, dorso café moteado." },
+      { name: "Cormorán guanay (Leucocarbo bougainvilliorum)", min: 72, max: 82, cue: "Dorso negro verdoso, pecho blanco." },
+      { name: "Chungungo (Lontra felina)", min: 80, max: 115, cue: "Nutria marina café oscura, cola gruesa." },
       { name: "Pelícano peruano (Pelecanus thagus)", min: 130, max: 155, cue: "Muy grande, pico largo con bolsa gular." },
-      { name: "Lobo marino común (Otaria flavescens)", min: 100, max: 260, cue: "Mamífero marino con orejas externas y aletas." }
+      { name: "Lobo marino común (Otaria flavescens)", min: 100, max: 260, cue: "Mamífero marino con orejas externas." }
     ];
 
-    // --- CONVERSIÓN EXACTA WGS84 -> UTM (100% OFFLINE) ---
     function latLonToUTM(lat, lon) {
       const a = 6378137.0, f = 1 / 298.257223563, k0 = 0.9996;
       const e2 = 2 * f - f * f, ep2 = e2 / (1 - e2);
@@ -255,7 +338,7 @@
       return { zone: `${zone}${hemi}`, easting: Math.round(easting), northing: Math.round(northing) };
     }
 
-    // --- ESTADO GLOBAL ---
+    // --- ESTADO GLOBAL Y CACHÉ ---
     const video = document.getElementById('video');
     const canvas = document.getElementById('measureCanvas');
     const ctx = canvas.getContext('2d');
@@ -267,12 +350,54 @@
     const customInput = document.getElementById('customSpeciesInput');
     const gpsText = document.getElementById('gpsText');
     const gpsAcc = document.getElementById('gpsAcc');
+    const introModal = document.getElementById('introModal');
+    const authorBox = document.getElementById('authorBox');
+    const authorNameInput = document.getElementById('authorNameInput');
+    const authorPhoneInput = document.getElementById('authorPhoneInput');
 
-    let currentGeo = { lat: null, lon: null, alt: null, acc: null, utm: null };
-    let records = JSON.parse(localStorage.getItem('catastro_aves_v1') || '[]');
-    let baseImage = null, pts = [], measuredCm = null;
+    let author = JSON.parse(localStorage.getItem('catastro_autor_v1') || 'null');
+    let records = JSON.parse(localStorage.getItem('catastro_aves_v2') || '[]');
+    let currentGeo = { lat: null, lon: null, acc: null, utm: null };
+    let baseImage = null, pts = [], measuredCm = null, cameraStarted = false;
 
-    document.getElementById('countSpan').textContent = records.length;
+    function updateCounters() {
+      document.getElementById('countSpan').textContent = records.length;
+      const pending = records.filter(r => !r.synced).length;
+      document.getElementById('pendingSpan').textContent = pending;
+    }
+    updateCounters();
+
+    // Si ya existe autor en caché, ocultar los campos en el modal inicial
+    if (author && author.name) {
+      authorBox.classList.add('hidden');
+      authorNameInput.value = author.name;
+      authorPhoneInput.value = author.phone || '';
+    }
+
+    document.getElementById('btnStartApp').addEventListener('click', () => {
+      if (!authorBox.classList.contains('hidden')) {
+        const name = authorNameInput.value.trim();
+        const phone = authorPhoneInput.value.trim();
+        if (!name || !phone) {
+          alert('Por favor ingresa tu nombre y teléfono de contacto para continuar.');
+          return;
+        }
+        author = { name, phone };
+        localStorage.setItem('catastro_autor_v1', JSON.stringify(author));
+        authorBox.classList.add('hidden');
+      }
+      introModal.classList.add('hidden');
+      if (!cameraStarted) {
+        initCamera();
+        initGPS();
+        cameraStarted = true;
+      }
+    });
+
+    document.getElementById('btnEditAuthor').addEventListener('click', () => {
+      authorBox.classList.remove('hidden');
+      introModal.classList.remove('hidden');
+    });
 
     speciesSelect.addEventListener('change', () => {
       customRow.classList.toggle('hidden', speciesSelect.value !== 'OTRA');
@@ -284,16 +409,11 @@
       return speciesSelect.value;
     }
 
-    // --- SUGERENCIAS SEGÚN TAMAÑO ---
     function showSuggestions(cm) {
-      // Margen de tolerancia +-4 cm por postura del cadáver
       const matches = SPECIES_DB.filter(s => cm >= (s.min - 4) && cm <= (s.max + 4));
       sugList.innerHTML = '';
-      if (!matches.length) {
-        suggestionsBox.style.display = 'none';
-        return;
-      }
-      document.getElementById('sugTitle').textContent = `Sugerencias para ~${cm.toFixed(1)} cm (toca para seleccionar):`;
+      if (!matches.length) { suggestionsBox.style.display = 'none'; return; }
+      document.getElementById('sugTitle').textContent = `Sugerencias para ~${cm.toFixed(1)} cm (toca para elegir):`;
       matches.forEach(sp => {
         const btn = document.createElement('button');
         btn.className = 'sug-btn' + (speciesSelect.value === sp.name ? ' active' : '');
@@ -309,7 +429,6 @@
       suggestionsBox.style.display = 'block';
     }
 
-    // --- CÁMARA Y GPS ---
     async function initCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -326,14 +445,14 @@
       if (!navigator.geolocation) { gpsText.textContent = 'GPS no soportado'; return; }
       navigator.geolocation.watchPosition(
         (pos) => {
-          const { latitude, longitude, altitude, accuracy } = pos.coords;
+          const { latitude, longitude, accuracy } = pos.coords;
           const utm = latLonToUTM(latitude, longitude);
-          currentGeo = { lat: latitude, lon: longitude, alt: altitude, acc: Math.round(accuracy), utm };
-          gpsText.innerHTML = `UTM ${utm.zone} | E: ${utm.easting} N: ${utm.northing}`;
+          currentGeo = { lat: latitude, lon: longitude, acc: Math.round(accuracy), utm };
+          gpsText.textContent = `UTM ${utm.zone} | E:${utm.easting} N:${utm.northing}`;
           gpsAcc.textContent = `±${currentGeo.acc}m`;
           gpsAcc.className = 'badge ' + (currentGeo.acc <= 10 ? 'ok' : 'warn');
         },
-        (err) => { gpsText.textContent = 'Error GPS: ' + err.message; },
+        (err) => { gpsText.textContent = 'Activa el GPS: ' + err.message; },
         { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
       );
     }
@@ -404,7 +523,6 @@
         ctx.fillRect(midX - tw / 2 - 10, midY - fontSize - 6, tw + 20, fontSize + 14);
         ctx.fillStyle = '#facc15';
         ctx.fillText(label, midX - tw / 2, midY - 4);
-
         showSuggestions(measuredCm);
       }
 
@@ -426,7 +544,6 @@
     document.getElementById('btnResetPts').addEventListener('click', () => {
       pts = []; measuredCm = null; suggestionsBox.style.display = 'none'; redraw(); updateBanner();
     });
-
     document.getElementById('refCm').addEventListener('change', () => {
       if (pts.length === 4) redraw();
       updateBanner();
@@ -440,10 +557,20 @@
       document.getElementById('measureControls').classList.add('hidden');
       document.getElementById('cameraControls').classList.remove('hidden');
     }
-
     document.getElementById('btnCancel').addEventListener('click', exitMeasureMode);
 
-    // --- GUARDADO Y MARCA DE AGUA ---
+    // Comprimir copia para Drive (max 1280px) para no saturar caché offline
+    function getCompressedBase64(sourceCanvas) {
+      const maxW = 1280;
+      const scale = Math.min(1, maxW / sourceCanvas.width);
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.round(sourceCanvas.width * scale);
+      tmp.height = Math.round(sourceCanvas.height * scale);
+      tmp.getContext('2d').drawImage(sourceCanvas, 0, 0, tmp.width, tmp.height);
+      return tmp.toDataURL('image/jpeg', 0.78);
+    }
+
+    // --- ESTAMPADO SUPERIOR (GEO/FECHA) E INFERIOR (ESPECIE/TAMAÑO/ESTADO) ---
     document.getElementById('btnSave').addEventListener('click', () => {
       const now = new Date();
       const fecha = now.toLocaleDateString('es-CL');
@@ -455,66 +582,135 @@
       const utmStr = currentGeo.utm
         ? `UTM ${currentGeo.utm.zone}  E: ${currentGeo.utm.easting}  N: ${currentGeo.utm.northing} (±${currentGeo.acc}m)`
         : 'UTM: Sin señal GPS';
-      const sizeStr = measuredCm ? `Largo estimado: ${measuredCm.toFixed(1)} cm` : 'Largo: No medido';
+      const sizeStr = measuredCm ? `${measuredCm.toFixed(1)} cm` : 'No medido';
 
-      const pad = Math.round(canvas.width * 0.018);
-      const fs = Math.max(18, Math.round(canvas.width * 0.022));
-      const lines = [
-        `${code} | ${species} (${state})`,
-        `${fecha} ${hora} | ${sizeStr}`,
-        utmStr
-      ];
+      const pad = Math.round(canvas.width * 0.015);
+      const fs = Math.max(20, Math.round(canvas.width * 0.024));
+      const barH = Math.round(fs * 2.2);
 
-      ctx.font = `bold ${fs}px monospace`;
-      const maxW = Math.max(...lines.map(l => ctx.measureText(l).width));
-      const boxW = maxW + pad * 2;
-      const boxH = lines.length * (fs * 1.35) + pad * 1.5;
-      const bx = canvas.width - boxW - pad, by = canvas.height - boxH - pad;
-
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-      ctx.fillRect(bx, by, boxW, boxH);
+      // 1. RECUADRO SUPERIOR: Georreferencia + Fecha y Hora
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+      ctx.fillRect(0, 0, canvas.width, barH);
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 3;
-      ctx.strokeRect(bx, by, boxW, boxH);
+      ctx.beginPath(); ctx.moveTo(0, barH); ctx.lineTo(canvas.width, barH); ctx.stroke();
 
+      ctx.font = `bold ${fs}px monospace`;
       ctx.fillStyle = '#f8fafc';
-      lines.forEach((line, idx) => ctx.fillText(line, bx + pad, by + pad + fs * (idx + 0.85) * 1.25));
+      ctx.textBaseline = 'middle';
+      ctx.fillText(utmStr, pad, barH / 2);
 
+      const dtText = `${fecha} ${hora}`;
+      const dtW = ctx.measureText(dtText).width;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(dtText, canvas.width - dtW - pad, barH / 2);
+
+      // 2. RECUADRO INFERIOR: Especie + Tamaño + Estado
+      const botY = canvas.height - barH;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+      ctx.fillRect(0, botY, canvas.width, barH);
+      ctx.strokeStyle = '#facc15';
+      ctx.beginPath(); ctx.moveTo(0, botY); ctx.lineTo(canvas.width, botY); ctx.stroke();
+
+      ctx.font = `bold ${fs}px sans-serif`;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`${code} | ${species}`, pad, botY + barH / 2);
+
+      const rightInfo = `Tamaño: ${sizeStr} | Estado: ${state}`;
+      const riW = ctx.measureText(rightInfo).width;
+      ctx.fillStyle = '#facc15';
+      ctx.fillText(rightInfo, canvas.width - riW - pad, botY + barH / 2);
+
+      // Descargar JPG alta resolución al teléfono
       const link = document.createElement('a');
       link.download = `${code}_${now.toISOString().slice(0, 10)}.jpg`;
       link.href = canvas.toDataURL('image/jpeg', 0.92);
       link.click();
 
-      records.push({
-        codigo: code, fecha, hora, especie: species, estado: state,
+      // Guardar en cola local (con foto comprimida para subir a Drive)
+      const record = {
+        codigo: code,
+        fecha,
+        hora,
+        autor: author ? author.name : 'Anónimo',
+        telefono: author ? author.phone : '',
+        especie: species,
+        estado: state,
         largo_cm: measuredCm ? measuredCm.toFixed(1) : '',
         utm_zona: currentGeo.utm ? currentGeo.utm.zone : '',
         utm_este: currentGeo.utm ? currentGeo.utm.easting : '',
         utm_norte: currentGeo.utm ? currentGeo.utm.northing : '',
-        precision_m: currentGeo.acc ?? ''
-      });
-      localStorage.setItem('catastro_aves_v1', JSON.stringify(records));
-      document.getElementById('countSpan').textContent = records.length;
+        precision_m: currentGeo.acc ?? '',
+        imageBase64: getCompressedBase64(canvas),
+        synced: false
+      };
 
+      records.push(record);
+      try {
+        localStorage.setItem('catastro_aves_v2', JSON.stringify(records));
+      } catch (e) {
+        // Si la caché se llena por muchas fotos sin subir, guarda los datos sin la imagen en caché
+        record.imageBase64 = '';
+        localStorage.setItem('catastro_aves_v2', JSON.stringify(records));
+        alert('Memoria caché llena: el registro y la foto se guardaron en tu teléfono, pero debes presionar "Subir" al tener señal.');
+      }
+
+      updateCounters();
       exitMeasureMode();
     });
 
-    // --- EXPORTAR CSV ---
+    // --- SINCRONIZAR CON GOOGLE SHEETS Y DRIVE ---
+    document.getElementById('btnSync').addEventListener('click', async () => {
+      if (SCRIPT_URL.includes("PEGA_AQUI")) {
+        return alert('Falta configurar la URL de Google Apps Script en el código.');
+      }
+      const pending = records.filter(r => !r.synced);
+      if (!pending.length) return alert('Todos los registros ya están sincronizados.');
+      if (!navigator.onLine) return alert('Sin conexión a internet. Intenta cuando recuperes señal.');
+
+      const btn = document.getElementById('btnSync');
+      btn.disabled = true;
+      let okCount = 0;
+
+      for (const rec of pending) {
+        btn.textContent = `⏳ Subiendo ${okCount + 1}/${pending.length}...`;
+        try {
+          const res = await fetch(SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(rec)
+          });
+          const json = await res.json();
+          if (json.status === 'ok') {
+            rec.synced = true;
+            rec.imageBase64 = ''; // Liberar espacio en caché tras subir a Drive
+            okCount++;
+            localStorage.setItem('catastro_aves_v2', JSON.stringify(records));
+          }
+        } catch (err) {
+          console.error('Error subiendo registro:', err);
+        }
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = `☁️ Subir (<span id="pendingSpan">0</span>)`;
+      updateCounters();
+      alert(`Sincronización terminada: ${okCount} de ${pending.length} registros subidos a Google Sheets y Drive.`);
+    });
+
+    // --- EXPORTAR CSV LOCAL DE RESPALDO ---
     document.getElementById('btnCsv').addEventListener('click', () => {
       if (!records.length) return alert('Aún no hay registros guardados.');
-      const headers = Object.keys(records[0]);
+      const cols = ['codigo', 'fecha', 'hora', 'autor', 'telefono', 'especie', 'estado', 'largo_cm', 'utm_zona', 'utm_este', 'utm_norte', 'precision_m', 'synced'];
       const csv = [
-        headers.join(','),
-        ...records.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(','))
+        cols.join(','),
+        ...records.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))
       ].join('\n');
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
       link.download = `catastro_aves_${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
     });
-
-    initCamera();
-    initGPS();
   </script>
 </body>
 </html>
